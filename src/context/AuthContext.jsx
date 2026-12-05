@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { loadAccountData } from '../api/supabase/account'
+import { getCurrentSession, signInWithGoogle, signOut, subscribeToAuthState } from '../api/supabase/auth'
+import { syncSubscription } from '../api/stripe'
 import { getTierConfig, TIER_CONFIG } from '../config/tierConfig'
 
 const AuthContext = createContext(undefined)
@@ -17,6 +19,7 @@ export function AuthProvider({ children }) {
   const [addressLimit, setAddressLimit] = useState(null)
   const [lastResetDate, setLastResetDate] = useState(null)
   const [usageLoading, setUsageLoading] = useState(false)
+  const [accountRefreshKey, setAccountRefreshKey] = useState(0)
 
   useEffect(() => {
     let mounted = true
@@ -35,24 +38,22 @@ export function AuthProvider({ children }) {
       setLoading(false)
     }
 
-    supabase.auth.getSession().then(({ data: { session: nextSession } }) => {
-      updateAuthState(nextSession)
-    })
+    getCurrentSession().then(updateAuthState)
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const unsubscribe = subscribeToAuthState((_event, nextSession) => {
       updateAuthState(nextSession)
     })
 
     return () => {
       mounted = false
-      subscription.unsubscribe()
+      unsubscribe()
     }
   }, [])
 
   useEffect(() => {
     let mounted = true
 
-    const loadAccountDetails = async () => {
+    const loadAccountDetails = async (reconcileSubscription = false) => {
       if (!user) {
         setTier('free')
         setTierError(null)
@@ -71,16 +72,22 @@ export function AuthProvider({ children }) {
       let nextTierError
       let usageData
       let usageError
+      let subscriptionSyncError
+
+      if (reconcileSubscription) {
+        try {
+          await syncSubscription()
+        } catch (error) {
+          subscriptionSyncError = error
+        }
+      }
 
       try {
-        const results = await Promise.all([
-          supabase.from('user_tiers').select('tier').eq('user_id', user.id).maybeSingle(),
-          supabase.rpc('get_user_usage'),
-        ])
-        tierData = results[0].data
-        nextTierError = results[0].error
-        usageData = results[1].data
-        usageError = results[1].error
+        const accountData = await loadAccountData(user.id)
+        tierData = accountData.tierData
+        nextTierError = accountData.tierError
+        usageData = accountData.usageData
+        usageError = accountData.usageError
       } catch (accountError) {
         tierData = null
         nextTierError = accountError
@@ -96,7 +103,7 @@ export function AuthProvider({ children }) {
       const usageTier = usageRecord?.tier
       const nextTier = TIER_CONFIG[usageTier] ? usageTier : TIER_CONFIG[tierData?.tier] ? tierData.tier : 'free'
       setTier(nextTier)
-      setTierError(nextTierError || usageError || (usageTier && !TIER_CONFIG[usageTier] ? new Error('Invalid tier') : null))
+      setTierError(subscriptionSyncError || nextTierError || usageError || (usageTier && !TIER_CONFIG[usageTier] ? new Error('Invalid tier') : null))
       setAddressesProcessed(usageError ? null : usageRecord?.addresses_processed ?? 0)
       setAddressesRemaining(usageError ? null : usageRecord?.addresses_remaining ?? null)
       setAddressLimit(usageError ? null : usageRecord?.address_limit ?? null)
@@ -105,7 +112,7 @@ export function AuthProvider({ children }) {
       setUsageLoading(false)
     }
 
-    loadAccountDetails()
+    loadAccountDetails(true)
     const handleUsageUpdated = () => loadAccountDetails()
     window.addEventListener('usage-updated', handleUsageUpdated)
 
@@ -113,28 +120,9 @@ export function AuthProvider({ children }) {
       mounted = false
       window.removeEventListener('usage-updated', handleUsageUpdated)
     }
-  }, [user])
+  }, [accountRefreshKey, user])
 
-  const signInWithGoogle = async ({ redirectTo = window.location.origin } = {}) => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo,
-      },
-    })
-
-    if (error) {
-      throw error
-    }
-  }
-
-  const signOut = async () => {
-    const { error } = await supabase.auth.signOut()
-
-    if (error) {
-      throw error
-    }
-  }
+  const refreshAccount = useCallback(() => setAccountRefreshKey((current) => current + 1), [])
 
   const value = useMemo(() => ({
     session,
@@ -143,6 +131,7 @@ export function AuthProvider({ children }) {
     loading,
     signInWithGoogle,
     signOut,
+    refreshAccount,
     tier,
     tierConfig: getTierConfig(tier),
     tierLoading,
@@ -152,7 +141,7 @@ export function AuthProvider({ children }) {
     addressLimit,
     lastResetDate,
     usageLoading,
-  }), [addressLimit, addressesProcessed, addressesRemaining, lastResetDate, loading, session, tier, tierError, tierLoading, usageLoading, user, userMetadata])
+  }), [addressLimit, addressesProcessed, addressesRemaining, lastResetDate, loading, refreshAccount, session, tier, tierError, tierLoading, usageLoading, user, userMetadata])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

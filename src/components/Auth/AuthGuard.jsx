@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import HelpModal from './HelpModal'
 import AccountView from './AccountView'
-import BillingSetup from './BillingSetup'
 import LoginScreen from './LoginScreen'
 import SubscriptionView from './SubscriptionView'
 import PrivacyPolicyPage from '../PrivacyPolicyPage'
+import BillingStatus from './BillingStatus'
 
 export default function AuthGuard({ children }) {
-  const { user, loading: authLoading, signOut, tier, tierConfig, tierLoading, addressesProcessed, addressesRemaining, addressLimit, usageLoading } = useAuth()
+  const { user, loading: authLoading, signOut, tier, tierConfig, tierLoading, tierError, addressesProcessed, addressesRemaining, addressLimit, usageLoading } = useAuth()
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false)
   const [route, setRoute] = useState(new URLSearchParams(window.location.search).get('route'))
 
@@ -27,19 +27,15 @@ export default function AuthGuard({ children }) {
     return <PrivacyPolicyPage />
   }
 
+  if (window.location.pathname === '/billing/success') return <BillingStatus />
+  if (window.location.pathname === '/billing/canceled') return <BillingStatus canceled />
+
   if (!user) {
     return <LoginScreen />
   }
 
-  if (route === 'billing') {
-    return <BillingSetup onBack={() => {
-      window.history.pushState({}, '', '?route=pricing')
-      setRoute('pricing')
-    }} />
-  }
-
   if (route === 'pricing') {
-    return <SubscriptionView currentTier={tier} tierLoading={tierLoading} onBack={() => {
+    return <SubscriptionView currentTier={tier} tierLoading={tierLoading} tierError={tierError} onBack={() => {
       const nextRoute = user ? 'account' : null
       window.history.pushState({}, '', nextRoute ? '?route=account' : window.location.pathname)
       setRoute(nextRoute)
@@ -52,6 +48,7 @@ export default function AuthGuard({ children }) {
         tier={tier}
         tierConfig={tierConfig}
         tierLoading={tierLoading}
+        tierError={tierError}
         addressesProcessed={addressesProcessed}
         addressesRemaining={addressesRemaining}
         addressLimit={addressLimit}

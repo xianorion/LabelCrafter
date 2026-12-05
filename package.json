@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
+    "dotenv": "^18.0.1",
+    "express": "^5.2.1",
     "pdfjs-dist": "^6.1.200",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "stripe": "^22.6.2"
   },
   "devDependencies": {
     "@babel/preset-env": "^8.0.2",

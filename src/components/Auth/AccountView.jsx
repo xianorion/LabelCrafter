@@ -1,7 +1,7 @@
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/SubscriptionView.css'
 
-export default function AccountView({ tierConfig, tierLoading, addressesProcessed, addressesRemaining, addressLimit, usageLoading, onBack, onManagePlan }) {
+export default function AccountView({ tierConfig, tierLoading, tierError, addressesProcessed, addressesRemaining, addressLimit, usageLoading, onBack, onManagePlan }) {
   const { user } = useAuth()
   const isUnlimited = tierConfig.addressLimit === Infinity
   const usageLabel = isUnlimited ? `${addressesProcessed ?? 0} addresses processed` : `${addressesProcessed ?? 0} / ${addressLimit ?? tierConfig.addressLimit} addresses processed`
@@ -31,6 +31,7 @@ export default function AccountView({ tierConfig, tierLoading, addressesProcesse
           <button type="button" className="subscription-button secondary" onClick={onBack}>Open parser</button>
         </article>
       </section>
+      {tierError && <p className="login-error" role="alert">We could not verify your plan with Stripe. The displayed tier may be out of date; reload the page to try again.</p>}
     </main>
   )
 }

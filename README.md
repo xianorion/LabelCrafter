@@ -22,6 +22,14 @@ Your address, processed—not stored. We process customer addresses in real time
 2. Start the app:
    ```bash
    npm run dev
+
+   start the server:
+   node server.js
+
+   Start the webhook
+   stripe login
+
+stripe listen --forward-to localhost:5000/api/webhook
    ```
 
 3. Open the local URL shown in the terminal.
@@ -59,4 +67,19 @@ Build for production:
 ```bash
 npm run build
 ```
+
+## Stripe billing setup
+
+Apply `supabase .sql files` to the Supabase project. Keep the existing `user_tiers` row and RLS policies; configure the server with a Supabase secret API key (`sb_secret_...`) in `SUPABASE_SECRET_KEY` to write billing fields.
+
+In Stripe test mode, create two products and recurring monthly prices:
+
+1. Create Hobby with a $5 USD monthly recurring price.
+2. Create Unlimited with a $10 USD monthly recurring price.
+3. Add the resulting Price IDs to the server environment.
+4. Create a webhook for `/api/stripe-webhook` and subscribe to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.payment_failed`.
+5. Add the webhook signing secret and test the complete flow before switching to live mode.
+
+
+For local development, set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `STRIPE_SECRET_KEY`, and the Stripe price IDs in `.env.local`. Use `APP_URL=http://localhost:5173` and `CLIENT_ORIGIN=http://localhost:5173`, then run the Vite app and `node server.js` separately. The Vite `/api` proxy forwards billing calls to the local server. Never expose the Supabase secret API key, Stripe secret key, or webhook secret through `VITE_` variables.
 

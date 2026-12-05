@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { createBillingPortalSession, createCheckoutSession } from '../../api/stripe'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/SubscriptionView.css'
 
-export default function SubscriptionView({ onBack, currentTier = null, tierLoading = false }) {
+export default function SubscriptionView({ onBack, currentTier = null, tierLoading = false, tierError = null }) {
   const { signInWithGoogle, user } = useAuth()
   const [isSigningIn, setIsSigningIn] = useState(false)
   const [error, setError] = useState('')
@@ -11,22 +12,37 @@ export default function SubscriptionView({ onBack, currentTier = null, tierLoadi
   const isUnlimitedPlan = currentTier === 'unlimited'
   const isCheckingCurrentPlan = Boolean(user && tierLoading)
 
-  const startGoogleFlow = async (redirectPath) => {
-    if (user) {
-      window.history.pushState({}, '', redirectPath)
-      window.dispatchEvent(new PopStateEvent('popstate'))
-      return
-    }
-
+  const startGoogleFlow = async () => {
+    if (user) return
     setError('')
     setIsSigningIn(true)
 
     try {
-      await signInWithGoogle({ redirectTo: `${window.location.origin}${redirectPath}` })
+      await signInWithGoogle({ redirectTo: `${window.location.origin}/?route=pricing` })
     } catch (signInError) {
       setError(signInError.message || 'Google sign-in could not be started.')
       setIsSigningIn(false)
     }
+  }
+
+  const openBillingSession = async (createSession) => {
+    if (!user) return startGoogleFlow();
+    setError('');
+    setIsSigningIn(true);
+    try {
+      const result = await createSession()
+      window.location.assign(result.url);
+    } catch (billingError) {
+      setError(billingError.message || 'Billing request failed.');
+      setIsSigningIn(false);
+    }
+  }
+
+
+  const choosePlan = (plan) => {
+    if (!user) return startGoogleFlow()
+    if (isHobbyPlan || isUnlimitedPlan) return openBillingSession(createBillingPortalSession)
+    return openBillingSession(() => createCheckoutSession(plan))
   }
 
   return (
@@ -57,11 +73,9 @@ export default function SubscriptionView({ onBack, currentTier = null, tierLoadi
           ) : isFreePlan ? (
             <div className="current-plan-label">Current plan</div>
           ) : user ? (
-            <p className="subscription-option-note">Your {currentTier} plan is active. Contact support to change plans.</p>
+            <p className="subscription-option-note">Your {currentTier} plan is active. Manage it below.</p>
           ) : (
-            <button type="button" className="subscription-button secondary" onClick={() => startGoogleFlow('/')} disabled={isSigningIn}>
-              {isSigningIn ? 'Connecting...' : 'Start Free'}
-            </button>
+            <div className="current-plan-label">Sign in to get started</div>
           )}
         </article>
 
@@ -80,10 +94,14 @@ export default function SubscriptionView({ onBack, currentTier = null, tierLoadi
           {isCheckingCurrentPlan ? (
             <p className="subscription-option-note">Checking your current plan...</p>
           ) : isHobbyPlan ? (
-            <div className="current-plan-label featured-current">Current plan</div>
+            <button type="button" className="subscription-button primary" onClick={() => openBillingSession(createBillingPortalSession)} disabled={isSigningIn}>Manage subscription</button>
+          ) : isUnlimitedPlan ? (
+            <button type="button" className="subscription-button primary" onClick={() => choosePlan('hobby')} disabled={isSigningIn}>
+              {isSigningIn ? 'Opening billing settings...' : 'Downgrade to Hobby'}
+            </button>
           ) : (
-            <button type="button" className="subscription-button primary" onClick={() => startGoogleFlow('/?route=billing')} disabled={isSigningIn}>
-              {isSigningIn ? 'Connecting...' : user ? 'Start Crafting' : 'Start Crafting'}
+            <button type="button" className="subscription-button primary" onClick={() => choosePlan('hobby')} disabled={isSigningIn}>
+              {isSigningIn ? 'Opening checkout...' : user ? 'Upgrade to Hobby' : 'Upgrade to Hobby'}
             </button>
           )}
         </article>
@@ -102,14 +120,15 @@ export default function SubscriptionView({ onBack, currentTier = null, tierLoadi
           {isCheckingCurrentPlan ? (
             <p className="subscription-option-note">Checking your current plan...</p>
           ) : isUnlimitedPlan ? (
-            <div className="current-plan-label">Current plan</div>
+            <button type="button" className="subscription-button secondary" onClick={() => openBillingSession(createBillingPortalSession)} disabled={isSigningIn}>Manage subscription</button>
           ) : (
-            <button type="button" className="subscription-button secondary" onClick={() => startGoogleFlow('/?route=billing')} disabled={isSigningIn}>
-            {isSigningIn ? 'Connecting...' : 'Go Unlimited'}
+            <button type="button" className="subscription-button secondary" onClick={() => choosePlan('unlimited')} disabled={isSigningIn}>
+            {isSigningIn ? 'Opening checkout...' : user ? 'Upgrade to Unlimited' : 'Upgrade to Unlimited'}
             </button>
           )}
         </article>
       </div>
+      {tierError && <p className="login-error subscription-error" role="alert">We could not verify your plan with Stripe. The displayed tier may be out of date; reload the page to try again.</p>}
       {error && <p className="login-error subscription-error" role="alert">{error}</p>}
     </main>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
+import { incrementUserUsage } from '../api/supabase/usage'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabaseClient'
 import { parseShippingAddresses } from '../utils/shippingParser'
 
 let addressSequence = 0
@@ -63,9 +63,10 @@ export function usePdfParsing(user, onLimitReached) {
       return
     }
 
-    const { data: usageAllowed, error: usageError } = await supabase.rpc('increment_user_usage', { p_address_count: nextAddresses.length })
-
-    if (usageError) {
+    let usageAllowed
+    try {
+      usageAllowed = await incrementUserUsage(nextAddresses.length)
+    } catch {
       setParseError('We could not verify your monthly address allowance. Please try again.')
       window.dispatchEvent(new Event('usage-updated'))
       return
