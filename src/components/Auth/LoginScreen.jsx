@@ -5,7 +5,7 @@ import SubscriptionView from './SubscriptionView'
 import PrivacyPolicyPage from '../PrivacyPolicyPage'
 import '../../styles/LoginScreen.css'
 import '../../styles/HelpModal.css'
-import { Analytics } from "@vercel/analytics/next"
+import { Analytics } from "@vercel/analytics/react"
 
 function GoogleIcon() {
   return (
