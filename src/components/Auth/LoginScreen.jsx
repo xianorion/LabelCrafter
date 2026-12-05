@@ -5,6 +5,7 @@ import SubscriptionView from './SubscriptionView'
 import PrivacyPolicyPage from '../PrivacyPolicyPage'
 import '../../styles/LoginScreen.css'
 import '../../styles/HelpModal.css'
+import { Analytics } from "@vercel/analytics/next"
 
 function GoogleIcon() {
   return (
@@ -55,6 +56,7 @@ export default function LoginScreen() {
 
   return (
     <main className="login-screen">
+      <Analytics />
       <header className="login-nav">
         <a className="brand-lockup" href="/" aria-label="LabelCrafter home">
           <img className="brand-logo" src="/ParseLabLogo.svg" alt="" />
