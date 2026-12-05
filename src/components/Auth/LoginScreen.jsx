@@ -87,17 +87,13 @@ export default function LoginScreen() {
           {error && <p className="login-error" role="alert">{error}</p>}
           <p className="login-footnote">{TIER_CONFIG.free.addressLimit} free addresses every month · No credit card required</p>
           <div className="privacy-note">
-            <strong>Your address, processed—not stored.</strong>
+            <strong>Your addresses are only processed, never stored.</strong>
             <p>Customer addresses are processed when needed without permanently storing them in the database.</p>
           </div>
         </div>
 
-        <div className="login-hero-art" aria-label="Packing slip transformed into a finished address label">
-          <div className="craft-illustration">
-            <div className="craft-paper"><span>PACKING SLIP</span><b>John Smith</b><small>123 Main Street</small></div>
-            <div className="craft-arrow" aria-hidden="true">↓</div>
-            <div className="craft-label"><span>LABEL</span><b>John Smith</b><small>123 Main Street</small></div>
-          </div>
+        <div className="login-hero-image">
+          <img src="/images/DigitalTransformToLabelImage.png"  alt="LabelCrafter extracts addresses from packing slips and generates clean, print-ready labels." />
         </div>
       </section>
 

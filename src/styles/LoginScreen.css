@@ -381,6 +381,17 @@
   text-align: left;
 }
 
+.login-hero-image {
+  min-width: 0;
+}
+
+.login-hero-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
 .login-hero-copy .login-kicker {
   margin-bottom: 18px;
   color: #e36b4e;
