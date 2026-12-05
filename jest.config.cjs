@@ -6,5 +6,6 @@ module.exports = {
   },
   moduleNameMapper: {
     '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
+    '^@vercel/analytics/react$': '<rootDir>/src/__mocks__/@vercel/analytics/react.js',
   },
 }

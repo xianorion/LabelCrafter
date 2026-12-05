@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { GlobalWorkerOptions } from 'pdfjs-dist'
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { Analytics } from '@vercel/analytics/react'
 import { useAuth } from './context/AuthContext'
 import PreviewLabels from './components/PreviewLabels'
 import ParserHeader from './components/ParserHeader'
@@ -38,6 +39,7 @@ function App() {
 
   return (
     <>
+      <Analytics />
       <div className="app-shell">
       <ParserHeader />
       <ParserUpload
